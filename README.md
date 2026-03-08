@@ -15,18 +15,14 @@ The system enforces request limits per API key and uses Redis for fast in-memory
 ## Architecture
 
 Client
-   │
-   ▼
-Express Server
-   │
-   ▼
+   ↓
+Express API Server
+   ↓
 Rate Limiter Middleware
-   │
-   ▼
-Redis Counter Store
-   │
-   ▼
-Allow Request  |  Block (429 + Headers)
+   ↓
+Redis (request counter store)
+   ↓
+Allow request OR return 429 response with rate-limit headers
 
 ## API Endpoint
 
