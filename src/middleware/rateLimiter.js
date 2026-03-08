@@ -1,35 +1,46 @@
 import redisClient from "../config/redisClient.js";
-
-const WINDOW_SIZE = 60; // seconds
-const MAX_REQUESTS = 5;
+import { userPlans } from "../config/userPlans.js";
 
 export const rateLimiter = async (req, res, next) => {
-    try {
-        const userId = req.headers["api-key"] || req.ip;
+  try {
 
-        const key = `rate_limit:${userId}`;
+    const apiKey = req.headers["api-key"];
 
-        const requests = await redisClient.get(key);
-
-        if (requests === null) {
-            await redisClient.set(key, 1, {
-                EX: WINDOW_SIZE
-            });
-
-            return next();
-        }
-
-        if (parseInt(requests) >= MAX_REQUESTS) {
-            return res.status(429).json({
-                message: "Too many requests. Try again later."
-            });
-        }
-
-        await redisClient.incr(key);
-
-        next();
-    } catch (err) {
-        console.error(err);
-        next();
+    if (!apiKey) {
+      return res.status(401).json({
+        message: "API key required"
+      });
     }
+
+    const plan = userPlans[apiKey];
+
+    if (!plan) {
+      return res.status(403).json({
+        message: "Invalid API key"
+      });
+    }
+
+    const key = `rate_limit:${apiKey}`;
+
+    const requests = await redisClient.get(key);
+
+    if (!requests) {
+      await redisClient.set(key, 1, { EX: plan.window });
+      return next();
+    }
+
+    if (parseInt(requests) >= plan.limit) {
+      return res.status(429).json({
+        message: "Rate limit exceeded"
+      });
+    }
+
+    await redisClient.incr(key);
+
+    next();
+
+  } catch (err) {
+    console.error(err);
+    next();
+  }
 };
